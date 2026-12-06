@@ -24,6 +24,8 @@ Constraints:
 - Zero dependencies. Tests: test_ccport.py.
 """
 
+__version__ = "0.1.0"
+
 import argparse
 import glob
 import json
@@ -243,6 +245,7 @@ def port_opencode(turns, cwd, title, model_arg, out):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Copy a Claude Code session into pi or opencode (text only).")
+    p.add_argument("--version", action="version", version=f"ccport {__version__}")
     p.add_argument("target", choices=["pi", "opencode"], help="agent that continues the session")
     p.add_argument("session", help="Claude Code session id or .jsonl path")
     p.add_argument("-o", "--out", help="write the file here; for opencode this skips the import")

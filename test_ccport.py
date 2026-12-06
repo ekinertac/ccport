@@ -3,10 +3,12 @@
 Run: python3 -m unittest test_ccport.py
 """
 
+import io
 import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 
 import ccport
 
@@ -148,6 +150,13 @@ class Main(unittest.TestCase):
 
     def tearDown(self):
         self.dir.cleanup()
+
+    def test_version(self):
+        with self.assertRaises(SystemExit) as e, \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            ccport.main(["--version"])
+        self.assertEqual(e.exception.code, 0)
+        self.assertEqual(out.getvalue().strip(), f"ccport {ccport.__version__}")
 
     def test_pi(self):
         dst = os.path.join(self.dir.name, "out.jsonl")
