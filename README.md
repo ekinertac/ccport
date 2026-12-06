@@ -11,10 +11,10 @@ cd /Users/me/Code/game && opencode -s ses_db30801c0ffe8Tp3a1TN3qhq8f
 ## Setup
 
 ```
-curl -fsSL https://raw.githubusercontent.com/ekinertac/ccport/master/ccport.py -o ~/.local/bin/ccport && chmod +x ~/.local/bin/ccport
+brew install ekinertac/tap/ccport
 ```
 
-Needs Python 3.9+. No other dependencies.
+Without Homebrew: download `ccport.py` to a folder on your PATH as `ccport` and make it executable. Needs Python 3.9+. No other dependencies.
 
 ## Usage
 
