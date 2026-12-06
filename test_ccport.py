@@ -85,15 +85,81 @@ class BuildPi(unittest.TestCase):
         self.assertEqual(ccport.pi_dir_for("/Users/x/Code/traces"), "--Users-x-Code-traces--")
 
 
-class Main(unittest.TestCase):
-    def test_end_to_end(self):
+class BuildOpencode(unittest.TestCase):
+    TURNS = [("assistant", "orphan", "2026-12-05T19:12:21.000Z"),
+             ("user", "q", "2026-12-05T19:12:22.214Z"),
+             ("assistant", "a", "2026-12-05T19:12:22.214Z")]  # same ms as the user turn
+
+    def build(self):
+        return ccport.build_opencode(self.TURNS, "/p", None, "google", "gemini-3-flash", "1.19.0", 1796500000000)
+
+    def test_shape(self):
+        out = self.build()
+        info = out["info"]
+        self.assertTrue(info["id"].startswith("ses_"))
+        self.assertEqual(info["title"], "Imported from Claude Code")
+        self.assertEqual(info["directory"], "/p")
+        msgs = out["messages"]
+        # The leading assistant turn has no user to parent it, so it is dropped.
+        self.assertEqual([m["info"]["role"] for m in msgs], ["user", "assistant"])
+        user, asst = msgs[0]["info"], msgs[1]["info"]
+        self.assertEqual(user["model"], {"providerID": "google", "modelID": "gemini-3-flash"})
+        self.assertEqual(asst["parentID"], user["id"])
+        self.assertEqual(msgs[1]["parts"][0]["messageID"], asst["id"])
+        self.assertEqual(msgs[1]["parts"][0]["text"], "a")
+
+    def test_ids_ascend_even_with_equal_timestamps(self):
+        msgs = self.build()["messages"]
+        ids = [m["info"]["id"] for m in msgs]
+        self.assertEqual(ids, sorted(ids))
+        self.assertLess(msgs[0]["info"]["time"]["created"], msgs[1]["info"]["time"]["created"])
+
+    def test_id_format_matches_opencode(self):
+        ids = ccport.OpencodeIds()
+        a, b = ids.make("msg", 1000), ids.make("msg", 1000)
+        self.assertEqual(len(a), len("msg_") + 26)
+        self.assertLess(a, b)
+        # Descending IDs sort newest first, like opencode session IDs.
+        self.assertGreater(ids.make("ses", 1000, descending=True), ids.make("ses", 2000, descending=True))
+
+    def test_model_arg(self):
+        self.assertEqual(ccport.opencode_model("openrouter/anthropic/claude-x"),
+                         ("openrouter", "anthropic/claude-x"))
+
+    def test_model_falls_back_to_recent_state(self):
         with tempfile.TemporaryDirectory() as d:
-            src, dst = os.path.join(d, "s.jsonl"), os.path.join(d, "out.jsonl")
-            with open(src, "w") as f:
-                f.write(rec("user", "hello") + "\n" + rec("assistant", [{"type": "text", "text": "hi"}]) + "\n")
-            ccport.main([src, "-o", dst])
-            lines = [json.loads(l) for l in open(dst)]
-            self.assertEqual([l["type"] for l in lines], ["session", "message", "message"])
+            state = os.path.join(d, "model.json")
+            with open(state, "w") as f:
+                json.dump({"recent": [{"providerID": "openrouter", "modelID": "~deepseek/x"}]}, f)
+            old = ccport.OPENCODE_CONFIG, ccport.OPENCODE_STATE_MODEL
+            ccport.OPENCODE_CONFIG, ccport.OPENCODE_STATE_MODEL = os.path.join(d, "none.json"), state
+            try:
+                self.assertEqual(ccport.opencode_model(None), ("openrouter", "~deepseek/x"))
+            finally:
+                ccport.OPENCODE_CONFIG, ccport.OPENCODE_STATE_MODEL = old
+
+
+class Main(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.src = os.path.join(self.dir.name, "s.jsonl")
+        with open(self.src, "w") as f:
+            f.write(rec("user", "hello") + "\n" + rec("assistant", [{"type": "text", "text": "hi"}]) + "\n")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_pi(self):
+        dst = os.path.join(self.dir.name, "out.jsonl")
+        ccport.main(["pi", self.src, "-o", dst])
+        lines = [json.loads(l) for l in open(dst)]
+        self.assertEqual([l["type"] for l in lines], ["session", "message", "message"])
+
+    def test_opencode_file(self):
+        dst = os.path.join(self.dir.name, "out.json")
+        ccport.main(["opencode", self.src, "-o", dst, "--model", "google/gemini-3-flash"])
+        data = json.load(open(dst))
+        self.assertEqual(len(data["messages"]), 2)
 
 
 if __name__ == "__main__":
