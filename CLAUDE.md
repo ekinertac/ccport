@@ -5,7 +5,8 @@ Single-file, zero-dependency Python CLI. Copies a Claude Code session (user and 
 ## Files
 
 - `ccport.py`: the whole tool. `read_claude` parses Claude Code, `build_pi` and `build_opencode` write each target.
-- `test_ccport.py`: unittest. Run `python3 -m unittest test_ccport.py`.
+- `test_ccport.py`: unittest. Run `python3 -m unittest test_ccport.py test_release.py`.
+- `release.py`: `./release.py X.Y.Z` sets `__version__`, tags, pushes, and bumps url and sha256 in `Formula/ccport.rb` of the `ekinertac/tap` Homebrew tap. Run it only when asked; it publishes.
 
 ## Rules
 
